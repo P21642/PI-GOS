@@ -239,8 +239,7 @@ delimiter ;
 --  "antes" e o "depois". @gos_usuario_id é uma variável de sessão que
 --  a aplicação preenche com o id de quem está logado (se não preencher,
 --  fica null e só o usuario_db é registrado).
---  data_fechamento pode ser null; por isso o ifnull: sem ele o concat
---  devolveria null para o texto inteiro.
+--  data_fechamento pode ser null;
 -- =====================================================================
 drop trigger if exists trg_os_after_insert;
 drop trigger if exists trg_os_after_update;
@@ -358,6 +357,66 @@ begin
     values
         ('usuarios', old.pessoa_id, 'delete', @gos_usuario_id, user(),
          concat('cargo=', old.cargo), null);
+end //
+
+delimiter ;
+
+-- =====================================================================
+-- triggers de auditoria de clientes e pessoas
+-- =====================================================================
+drop trigger if exists trg_clientes_after_insert;
+drop trigger if exists trg_clientes_after_update;
+drop trigger if exists trg_clientes_after_delete;
+drop trigger if exists trg_pessoas_after_update;
+
+delimiter //
+
+create trigger trg_clientes_after_insert
+after insert on clientes
+for each row
+begin
+    insert into log_auditoria
+        (tabela, registro_id, acao, usuario_app_id, usuario_db, dados_antes, dados_depois)
+    values
+        ('clientes', new.pessoa_id, 'insert', @gos_usuario_id, user(), null, 'cliente cadastrado');
+end //
+
+create trigger trg_clientes_after_update
+after update on clientes
+for each row
+begin
+    if not (old.telefone_cifrado <=> new.telefone_cifrado) then
+        insert into log_auditoria
+            (tabela, registro_id, acao, usuario_app_id, usuario_db, dados_antes, dados_depois)
+        values
+            ('clientes', new.pessoa_id, 'update', @gos_usuario_id, user(),
+             'telefone=anterior', 'telefone=ALTERADO');
+    end if;
+end //
+
+create trigger trg_clientes_after_delete
+after delete on clientes
+for each row
+begin
+    insert into log_auditoria
+        (tabela, registro_id, acao, usuario_app_id, usuario_db, dados_antes, dados_depois)
+    values
+        ('clientes', old.pessoa_id, 'delete', @gos_usuario_id, user(), 'cliente excluido', null);
+end //
+
+create trigger trg_pessoas_after_update
+after update on pessoas
+for each row
+begin
+    if old.nome <> new.nome or old.email_hash <> new.email_hash then
+        insert into log_auditoria
+            (tabela, registro_id, acao, usuario_app_id, usuario_db, dados_antes, dados_depois)
+        values
+            ('pessoas', new.id, 'update', @gos_usuario_id, user(),
+             concat('nome=', old.nome),
+             concat('nome=', new.nome,
+                    if(old.email_hash <> new.email_hash, '; email=ALTERADO', '')));
+    end if;
 end //
 
 delimiter ;
