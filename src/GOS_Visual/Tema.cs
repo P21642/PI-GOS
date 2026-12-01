@@ -6,23 +6,18 @@ namespace GOS;
 
 public static class Tema
 {
-    // =====================================================================
-    //  PALETA DA MARCA - para usar as cores oficiais da HiveSec, basta
-    //  trocar os valores RGB abaixo (o programa inteiro usa estas cores).
-    // =====================================================================
-    public static readonly Color Escuro = Color.FromArgb(30, 30, 36);       // cabeçalhos / grafite
-    public static readonly Color Primaria = Color.FromArgb(245, 168, 0);    // destaque (âmbar / mel)
-    public static readonly Color Selecao = Color.FromArgb(255, 243, 205);   // linha selecionada na tabela
-
-    // ---------- Neutras e de estado ----------
-    public static readonly Color Fundo = Color.FromArgb(244, 244, 242);
+    // ---------- Cores ----------
+    public static readonly Color Primaria = Color.FromArgb(0, 150, 66);   // verde HiveSec
+    public static readonly Color Escuro = Color.FromArgb(17, 17, 17);     // preto
+    public static readonly Color Fundo = Color.FromArgb(243, 244, 246);
     public static readonly Color Cartao = Color.White;
-    public static readonly Color Texto = Color.FromArgb(30, 30, 36);
-    public static readonly Color TextoSuave = Color.FromArgb(113, 113, 122);
+    public static readonly Color Texto = Color.FromArgb(31, 41, 55);
+    public static readonly Color TextoSuave = Color.FromArgb(107, 114, 128);
     public static readonly Color Perigo = Color.FromArgb(220, 38, 38);
     public static readonly Color Sucesso = Color.FromArgb(22, 163, 74);
-    public static readonly Color Alerta = Color.FromArgb(180, 83, 9);
+    public static readonly Color Alerta = Color.FromArgb(217, 119, 6);
     public static readonly Color Azul = Color.FromArgb(37, 99, 235);
+    public static readonly Color Selecao = Color.FromArgb(220, 245, 230);
 
     // ---------- Fontes ----------
     public static readonly Font Fonte = new("Segoe UI", 10F);
@@ -41,7 +36,7 @@ public static class Tema
             Height = 36,
             FlatStyle = FlatStyle.Flat,
             BackColor = fundo,
-            ForeColor = ContrasteTexto(fundo),
+            ForeColor = Color.White,
             Font = FonteNegrito,
             Cursor = Cursors.Hand,
             Margin = new Padding(0, 0, 8, 0),
@@ -52,11 +47,26 @@ public static class Tema
         return b;
     }
 
-    /// <summary>Texto escuro sobre fundos claros (ex.: âmbar) e branco sobre fundos escuros.</summary>
-    private static Color ContrasteTexto(Color fundo)
+    private static readonly Image? LogoImagem = CarregarLogo();
+
+    private static Image? CarregarLogo()
     {
-        double luz = 0.299 * fundo.R + 0.587 * fundo.G + 0.114 * fundo.B;
-        return luz > 150 ? Escuro : Color.White;
+        var caminho = Path.Combine(AppContext.BaseDirectory, "Assets", "logo.png");
+        try { return File.Exists(caminho) ? Image.FromFile(caminho) : null; }
+        catch { return null; }
+    }
+
+    // Logo sobre moldura branca (fica legível no fundo preto)
+    public static Control CriarLogo(int altura)
+    {
+        const int borda = 6;
+        int largura = LogoImagem == null
+            ? 0
+            : (int)Math.Round((altura - 2 * borda) * (double)LogoImagem.Width / LogoImagem.Height) + 2 * borda;
+
+        var moldura = new Panel { Width = largura, Height = altura, BackColor = Color.White, Padding = new Padding(borda) };
+        moldura.Controls.Add(new PictureBox { Image = LogoImagem, SizeMode = PictureBoxSizeMode.Zoom, Dock = DockStyle.Fill });
+        return moldura;
     }
 
     public static Label Rotulo(string texto, bool suave = false) => new()
@@ -122,9 +132,9 @@ public static class Tema
         g.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
         g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
         g.ColumnHeadersHeight = 38;
-        g.ColumnHeadersDefaultCellStyle.BackColor = Escuro;
+        g.ColumnHeadersDefaultCellStyle.BackColor = Primaria;
         g.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-        g.ColumnHeadersDefaultCellStyle.SelectionBackColor = Escuro;
+        g.ColumnHeadersDefaultCellStyle.SelectionBackColor = Primaria;
         g.ColumnHeadersDefaultCellStyle.Font = FonteNegrito;
 
         g.RowTemplate.Height = 34;
@@ -132,7 +142,7 @@ public static class Tema
         g.DefaultCellStyle.ForeColor = Texto;
         g.DefaultCellStyle.SelectionBackColor = Selecao;
         g.DefaultCellStyle.SelectionForeColor = Texto;
-        g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(250, 250, 248);
+        g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(249, 250, 251);
     }
 
     /// <summary>Retorna o Id da linha selecionada (coluna "Id") ou null, avisando o usuário.</summary>
@@ -147,29 +157,22 @@ public static class Tema
     }
 
     // ---------- Mensagens ----------
-    private const string Titulo = "HiveSec - Ordens de Serviço";
+    private const string TituloMensagem = "HiveSec - Ordens de Serviço";
 
     public static void Info(string msg) =>
-        MessageBox.Show(msg, Titulo, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show(msg, TituloMensagem, MessageBoxButtons.OK, MessageBoxIcon.Information);
 
     public static void Erro(string msg) =>
-        MessageBox.Show(msg, Titulo, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        MessageBox.Show(msg, TituloMensagem, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
     public static bool Confirmar(string msg) =>
-        MessageBox.Show(msg, Titulo, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+        MessageBox.Show(msg, TituloMensagem, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
 
     /// <summary>Executa a ação mostrando qualquer erro numa mensagem (útil também com o banco depois).</summary>
     public static void Executar(Action acao)
     {
         try { acao(); }
-        catch (Exception ex)
-        {
-#if DEBUG
-            Erro(ex.ToString()); // em depuração mostra o erro completo, com a linha do problema
-#else
-            Erro(ex.Message);
-#endif
-        }
+        catch (Exception ex) { Erro(Erros.Traduzir(ex)); }
     }
 
     public static bool EmailValido(string s) => s.Contains('@') && MailAddress.TryCreate(s, out _);
