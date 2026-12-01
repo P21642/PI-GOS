@@ -62,6 +62,12 @@ begin
 
     start transaction;
 
+    -- o primeiro usuário do sistema é sempre administrador; senão ninguém
+    -- teria permissão para cadastrar os próximos.
+    if (select count(*) from usuarios) = 0 then
+        set p_cargo = 'admin';
+    end if;
+
     insert into pessoas (nome, email_cifrado, email_hash)
     values (p_nome, p_email_cifrado, p_email_hash);
 
@@ -173,17 +179,25 @@ begin
 end //
 
 -- regras ao alterar uma ordem:
---  1) concluída ou cancelada não pode mais ser alterada;
---  2) a data de abertura não muda;
---  3) a data de fechamento é preenchida ao concluir/cancelar
---  e fica vazia nos outros status.
+--  1) concluída ou cancelada só pode ser alterada por administrador
+--     (o cargo de quem está logado vem de @gos_usuario_id);
+--  2) a data de abertura não muda (nem para o administrador);
+--  3) a data de fechamento é preenchida ao concluir/cancelar,
+--     mantida se o administrador só corrige uma ordem já fechada,
+--     e fica vazia nos outros status.
 create trigger trg_os_before_update
 before update on ordem_servicos
 for each row
 begin
-    if old.status in ('concluido', 'cancelado') then
+    declare v_admin int default 0;
+
+    select count(*) into v_admin
+    from usuarios
+    where pessoa_id = @gos_usuario_id and cargo = 'admin';
+
+    if old.status in ('concluido', 'cancelado') and v_admin = 0 then
         signal sqlstate '45000'
-            set message_text = 'ordem concluída ou cancelada não pode ser alterada';
+            set message_text = 'ordem concluída ou cancelada só pode ser alterada por um administrador';
     end if;
 
     if new.data_abertura <> old.data_abertura then
@@ -192,7 +206,11 @@ begin
     end if;
 
     if new.status in ('concluido', 'cancelado') then
-        set new.data_fechamento = now();
+        if old.status in ('concluido', 'cancelado') then
+            set new.data_fechamento = old.data_fechamento;
+        else
+            set new.data_fechamento = now();
+        end if;
     else
         set new.data_fechamento = null;
     end if;
@@ -239,7 +257,8 @@ delimiter ;
 --  "antes" e o "depois". @gos_usuario_id é uma variável de sessão que
 --  a aplicação preenche com o id de quem está logado (se não preencher,
 --  fica null e só o usuario_db é registrado).
---  data_fechamento pode ser null;
+--  data_fechamento pode ser null; por isso o ifnull: sem ele o concat
+--  devolveria null para o texto inteiro.
 -- =====================================================================
 drop trigger if exists trg_os_after_insert;
 drop trigger if exists trg_os_after_update;
