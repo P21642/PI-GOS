@@ -65,11 +65,11 @@ internal static class Program
     // Primeira execução: ainda não existe nenhum usuário, então o primeiro é sempre administrador.
     private static bool CadastrarPrimeiroAdmin()
     {
-        Tema.Info("Primeiro acesso: cadastre o administrador do sistema.\n(O cargo escolhido na tela é ignorado: o primeiro usuário é sempre administrador.)");
+        Tema.Info("Primeiro acesso: cadastre o administrador do sistema.\n(O primeiro usuário é sempre administrador, para poder cadastrar os demais.)");
 
         while (true)
         {
-            using var dlg = new UsuarioDialog();
+            using var dlg = new UsuarioDialog(primeiroAcesso: true);
             if (dlg.ShowDialog() != DialogResult.OK) return false;
 
             try

@@ -145,13 +145,18 @@ public sealed class UsuarioDialog : DialogoBase
     public string Senha => _senha.Text;
     public string CargoSelecionado => (string)_cargo.SelectedItem!;
 
-    public UsuarioDialog() : base("Novo usuário")
+    public UsuarioDialog(bool primeiroAcesso = false) : base(primeiroAcesso ? "Primeiro acesso - administrador" : "Novo usuário")
     {
         _nome = Campo("Nome");
         _email = Campo("E-mail");
         _senha = Campo("Senha (8 a 128 caracteres)", senha: true);
         _confirma = Campo("Confirmar senha", senha: true);
         _cargo = Combo("Cargo", new[] { Cargo.Padrao, Cargo.Admin });
+        if (primeiroAcesso)
+        {
+            _cargo.SelectedItem = Cargo.Admin;
+            _cargo.Enabled = false;
+        }
         AdicionarBotoes();
     }
 
