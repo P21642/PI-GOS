@@ -13,10 +13,9 @@ public sealed class OrdensView : UserControl, IAtualizavel
     private readonly Usuario _logado;
     private readonly DataGridView _grid = new();
     private readonly ComboBox _filtro = new();
-    private readonly Label _qtdAbertas = CriarNumero();
-    private readonly Label _qtdAndamento = CriarNumero();
-    private readonly Label _qtdConcluidas = CriarNumero();
-    private bool _pronto; // só atualiza a tela depois que ela estiver totalmente montada
+    private readonly Label _qtdAbertas;
+    private readonly Label _qtdAndamento;
+    private readonly Label _qtdConcluidas;
 
     public OrdensView(Usuario logado)
     {
@@ -25,9 +24,9 @@ public sealed class OrdensView : UserControl, IAtualizavel
 
         // ---- Cartões de resumo ----
         var cartoes = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 4) };
-        cartoes.Controls.Add(Cartao("Abertas", Tema.Alerta, _qtdAbertas));
-        cartoes.Controls.Add(Cartao("Em andamento", Tema.Azul, _qtdAndamento));
-        cartoes.Controls.Add(Cartao("Concluídas", Tema.Sucesso, _qtdConcluidas));
+        cartoes.Controls.Add(Cartao("Abertas", Tema.Alerta, out _qtdAbertas));
+        cartoes.Controls.Add(Cartao("Em andamento", Tema.Azul, out _qtdAndamento));
+        cartoes.Controls.Add(Cartao("Concluídas", Tema.Sucesso, out _qtdConcluidas));
 
         // ---- Barra de ferramentas ----
         var novo = Tema.Botao("+ Nova ordem", largura: 140);
@@ -65,6 +64,7 @@ public sealed class OrdensView : UserControl, IAtualizavel
                 {
                     StatusOS.Aberto => Tema.Alerta,
                     StatusOS.EmAndamento => Tema.Azul,
+                    StatusOS.Cancelado => Tema.Perigo,
                     _ => Tema.Sucesso
                 };
                 e.CellStyle.Font = Tema.FonteNegrito;
@@ -72,15 +72,11 @@ public sealed class OrdensView : UserControl, IAtualizavel
         };
 
         Tema.Empilhar(this, cartoes, barra, _grid);
-
-        _pronto = true;
         Atualizar();
     }
 
     public void Atualizar()
     {
-        if (!_pronto) return;
-
         Tema.Executar(() =>
         {
             var todas = OrdemServicoRepository.Listar();
@@ -189,16 +185,7 @@ public sealed class OrdensView : UserControl, IAtualizavel
     }
 
     // ============================ Visual ============================
-    private static Label CriarNumero() => new()
-    {
-        Text = "0",
-        AutoSize = true,
-        Font = Tema.FonteNumero,
-        ForeColor = Tema.Texto,
-        Location = new Point(20, 6)
-    };
-
-    private static Panel Cartao(string titulo, Color cor, Label valor)
+    private static Panel Cartao(string titulo, Color cor, out Label valor)
     {
         var painel = new Panel
         {
@@ -208,6 +195,14 @@ public sealed class OrdensView : UserControl, IAtualizavel
             Margin = new Padding(0, 0, 14, 12)
         };
         var barra = new Panel { Dock = DockStyle.Left, Width = 6, BackColor = cor };
+        valor = new Label
+        {
+            Text = "0",
+            AutoSize = true,
+            Font = Tema.FonteNumero,
+            ForeColor = Tema.Texto,
+            Location = new Point(20, 6)
+        };
         var rotulo = new Label
         {
             Text = titulo,

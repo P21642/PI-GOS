@@ -106,7 +106,7 @@ public sealed class MainForm : Form
                 tela.Atualizar();
         };
 
-        // Ordem de docking: "Fill" primeiro; depois a faixa e o cabeçalho (o último fica no topo)
+        // O controle "Fill" é adicionado primeiro, depois os "Top" (o último fica no topo)
         Controls.Add(_abas);
         Controls.Add(new Panel { Dock = DockStyle.Top, Height = 4, BackColor = Tema.Primaria });
         Controls.Add(CriarCabecalho());
@@ -136,21 +136,17 @@ public sealed class MainForm : Form
         cabecalho.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         cabecalho.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var logo = new LogoControl(46, fundoEscuro: true) { Margin = new Padding(0, 9, 0, 0) };
+        var logo = Tema.CriarLogo(46);
+        logo.Margin = new Padding(0, 9, 0, 0);
         var subtitulo = new Label
         {
             Text = "Gestão de Ordens de Serviço",
             AutoSize = true,
-            ForeColor = Color.FromArgb(212, 212, 216),
-            Font = Tema.Fonte,
+            ForeColor = Color.White,
+            Font = Tema.FonteNegrito,
             Margin = new Padding(16, 22, 0, 0)
         };
-        var titulo = new FlowLayoutPanel
-        {
-            AutoSize = true,
-            WrapContents = false,
-            Anchor = AnchorStyles.Left
-        };
+        var titulo = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Left };
         titulo.Controls.Add(logo);
         titulo.Controls.Add(subtitulo);
 
@@ -163,7 +159,7 @@ public sealed class MainForm : Form
             Margin = new Padding(0, 8, 16, 0)
         };
 
-        var sair = Tema.Botao("Sair", Color.FromArgb(63, 63, 72), 90);
+        var sair = Tema.Botao("Sair", Color.FromArgb(55, 55, 55), 90);
         sair.Margin = new Padding(0);
         sair.Click += (_, _) =>
         {
