@@ -7,7 +7,8 @@ namespace GOS;
 public static class Tema
 {
     // ---------- Cores ----------
-    public static readonly Color Primaria = Color.FromArgb(37, 99, 235);
+    public static readonly Color Primaria = Color.FromArgb(0, 150, 66);   // verde HiveSec
+    public static readonly Color Escuro = Color.FromArgb(17, 17, 17);     // preto
     public static readonly Color Fundo = Color.FromArgb(243, 244, 246);
     public static readonly Color Cartao = Color.White;
     public static readonly Color Texto = Color.FromArgb(31, 41, 55);
@@ -15,6 +16,8 @@ public static class Tema
     public static readonly Color Perigo = Color.FromArgb(220, 38, 38);
     public static readonly Color Sucesso = Color.FromArgb(22, 163, 74);
     public static readonly Color Alerta = Color.FromArgb(217, 119, 6);
+    public static readonly Color Azul = Color.FromArgb(37, 99, 235);
+    public static readonly Color Selecao = Color.FromArgb(220, 245, 230);
 
     // ---------- Fontes ----------
     public static readonly Font Fonte = new("Segoe UI", 10F);
@@ -42,6 +45,28 @@ public static class Tema
         b.FlatAppearance.BorderSize = 0;
         b.FlatAppearance.MouseOverBackColor = ControlPaint.Dark(fundo, 0.1f);
         return b;
+    }
+
+    private static readonly Image? LogoImagem = CarregarLogo();
+
+    private static Image? CarregarLogo()
+    {
+        var caminho = Path.Combine(AppContext.BaseDirectory, "Assets", "logo.png");
+        try { return File.Exists(caminho) ? Image.FromFile(caminho) : null; }
+        catch { return null; }
+    }
+
+    // Logo sobre moldura branca (fica legível no fundo preto)
+    public static Control CriarLogo(int altura)
+    {
+        const int borda = 6;
+        int largura = LogoImagem == null
+            ? 0
+            : (int)Math.Round((altura - 2 * borda) * (double)LogoImagem.Width / LogoImagem.Height) + 2 * borda;
+
+        var moldura = new Panel { Width = largura, Height = altura, BackColor = Color.White, Padding = new Padding(borda) };
+        moldura.Controls.Add(new PictureBox { Image = LogoImagem, SizeMode = PictureBoxSizeMode.Zoom, Dock = DockStyle.Fill });
+        return moldura;
     }
 
     public static Label Rotulo(string texto, bool suave = false) => new()
@@ -115,7 +140,7 @@ public static class Tema
         g.RowTemplate.Height = 34;
         g.DefaultCellStyle.Font = Fonte;
         g.DefaultCellStyle.ForeColor = Texto;
-        g.DefaultCellStyle.SelectionBackColor = Color.FromArgb(219, 234, 254);
+        g.DefaultCellStyle.SelectionBackColor = Selecao;
         g.DefaultCellStyle.SelectionForeColor = Texto;
         g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(249, 250, 251);
     }
@@ -132,14 +157,16 @@ public static class Tema
     }
 
     // ---------- Mensagens ----------
+    private const string TituloMensagem = "HiveSec - Ordens de Serviço";
+
     public static void Info(string msg) =>
-        MessageBox.Show(msg, "G.O.S.", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show(msg, TituloMensagem, MessageBoxButtons.OK, MessageBoxIcon.Information);
 
     public static void Erro(string msg) =>
-        MessageBox.Show(msg, "G.O.S.", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        MessageBox.Show(msg, TituloMensagem, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
     public static bool Confirmar(string msg) =>
-        MessageBox.Show(msg, "G.O.S.", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+        MessageBox.Show(msg, TituloMensagem, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
 
     /// <summary>Executa a ação mostrando qualquer erro numa mensagem (útil também com o banco depois).</summary>
     public static void Executar(Action acao)
