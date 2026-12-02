@@ -12,6 +12,7 @@
 --  5. parte b: cada comando deve dar erro. execute um por vez
 --     (ctrl+enter), ou desligue "stop script execution on errors" na
 --     barra do editor e execute tudo.
+--  6. parte c: ADMIISTRADOR - deve rodar conforme regras estabelecidas.
 --  compare cada resultado com a linha "-- esperado".
 -- =====================================================================
 
@@ -107,10 +108,28 @@ insert into servicos (tipo_de_servico) values ('manutencao');
 select user from mysql.user;
 -- esperado: error 1142: select command denied
 
--- b11. as regras dos triggers valem para o gos_app: ordem concluída não muda.
+-- b11. as regras dos triggers valem para o gos_app: usuário PADRÃO não altera
+--      ordem concluída (aqui o logado é o 2, carlos, cargo padrão).
+set @gos_usuario_id = 2;
 update ordem_servicos set status = 'aberto' where id = 1;
--- esperado: error 1644: ordem concluída ou cancelada não pode ser alterada
+-- esperado: error 1644: ordem concluída ou cancelada só pode ser alterada por um administrador
 
 -- b12. o último administrador não pode ser excluído.
+set @gos_usuario_id = 1;
 call sp_excluir_usuario(1);
 -- esperado: error 1644: não é possível excluir o último administrador
+
+-- =====================================================================
+--  parte c - ADMINISTRADOR corrige ordem concluída (deve FUNCIONAR)
+-- =====================================================================
+set @gos_usuario_id = 1;   -- admin teste
+
+-- c1. o admin reabre a ordem concluída e depois conclui de novo.
+update ordem_servicos set status = 'em andamento' where id = 1;
+update ordem_servicos set status = 'concluido'    where id = 1;
+select id, status, data_fechamento from ordem_servicos where id = 1;
+-- esperado: sem erro; status concluido, data_fechamento preenchida.
+
+-- c2. a data de abertura continua imutável, até para o admin.
+update ordem_servicos set data_abertura = '2000-01-01 00:00:00' where id = 1;
+-- esperado: error 1644: a data de abertura não pode ser alterada
