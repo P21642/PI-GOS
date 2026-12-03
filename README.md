@@ -8,12 +8,29 @@ ordens de serviço, com banco de dados MySQL.
 
 ## 1. Escopo da solução
 
-Funcionalidades: login, cadastro de usuários e clientes, abertura de ordens de
-serviço e controle de status (`aberto`, `em andamento`, `concluido`, `cancelado`).
+O G.O.S. (Gestão de Ordens de Serviço) é um aplicativo desktop para uma equipe que presta serviços
+técnicos (manutenção e instalação) registrar, consultar e acompanhar ordens de serviço. Como o sistema
+guarda dados pessoais de clientes e funcionários, a segurança foi tratada como requisito desde o projeto
+do banco, e não como um acréscimo no final.
 
-> [!IMPORTANTE]
-> **Pendência:** Esta seção sobre a descrição do sistema deve ser preenchida por Gabriel.
-> _(Descrição completa do sistema: a preencher.)_
+**Perfis de acesso**
+
+| Perfil          | O que pode fazer |
+| --------------- | ---------------- |
+| Administrador   | Tudo o que o usuário padrão faz, mais cadastrar e excluir usuários e corrigir ordens já concluídas ou canceladas. |
+| Usuário padrão  | Entrar no sistema, cadastrar e editar clientes, abrir ordens de serviço e mudar o status das ordens em aberto. |
+
+O primeiro usuário cadastrado no sistema é sempre administrador, para que exista alguém com permissão de
+cadastrar os demais.
+
+**Funcionalidades**
+
+- **Login:** autenticação por e-mail e senha, com bloqueio temporário da conta após 5 tentativas erradas seguidas.
+- **Usuários** (somente administrador): cadastro, listagem e exclusão. O último administrador não pode ser excluído nem rebaixado.
+- **Clientes:** cadastro, edição e exclusão. O e-mail e o telefone são guardados cifrados.
+- **Ordens de serviço:** abertura (sempre com status `aberto`), com cliente, responsável e tipo de serviço (`manutencao` ou `instalacao`), e acompanhamento do status (`aberto`, `em andamento`, `concluido`, `cancelado`).
+- **Regras de negócio no banco:** ordem concluída ou cancelada só pode ser alterada por administrador, e a data de abertura nunca muda.
+- **Auditoria:** inserções, alterações e exclusões de ordens, usuários, clientes e pessoas são registradas automaticamente, com o usuário do sistema e o usuário do banco que fez a operação.
 
 ## 2. Arquitetura
 
@@ -94,13 +111,40 @@ compilação o `dotnet` baixa os pacotes (MySqlConnector e BCrypt.Net-Next), ent
 
 ## 6. Segurança
 
-> [!IMPORTANTE]
-> **Pendência:** Esta seção sobre a descrição do sistema deve ser preenchida por Cazz.
-> _(Resumo dos controles e links para a modelagem de ameaças e para os relatórios
-> em `docs/`: a preencher.)_
+A segurança foi organizada em camadas: se uma falhar, a seguinte ainda protege os dados.
+
+| Ameaça | Controle | Onde está |
+| ------ | -------- | --------- |
+| Vazamento ou roubo do banco de dados | E-mail e telefone cifrados com AES-256-GCM (nonce aleatório por valor, com tag de autenticação). Senhas guardadas só como hash BCrypt. | `Cripto.cs`, `Repositories.cs` |
+| Descobrir quem tem determinado e-mail sem as chaves | E-mail único e busca de login por `email_hash`, um HMAC-SHA256 com chave própria, diferente da chave do AES. | `Cripto.cs`, `database/database.sql` |
+| Chaves expostas no código ou no Git | As duas chaves de 32 bytes, geradas com gerador aleatório criptográfico, ficam em variáveis de ambiente (`GOS_AES_KEY`, `GOS_HMAC_KEY`). O programa não abre se faltarem ou se forem iguais. O Gitleaks não achou segredos no histórico. | `Cripto.cs`, `.gitignore`, `docs/seguranca.md` |
+| Adulteração dos dados cifrados | O AES-GCM autentica o dado: se alguém alterar o valor no banco, a decifragem falha, sem devolver texto parcial. | `Cripto.cs` |
+| Adivinhação de senhas | Bloqueio de 15 minutos após 5 falhas seguidas, contado no banco. Quando o e-mail não existe, o tempo de resposta é igualado com um hash falso. | `Repositories.cs` |
+| Injeção de SQL | Todas as consultas usam parâmetros. A análise estática (Semgrep) não encontrou achados. | `Database.cs`, `Repositories.cs` |
+| Aplicativo com acesso demais ao banco | O aplicativo usa o usuário `gos_app`, sem privilégio de administrador: não altera a estrutura, não cria usuários e só lê o log. O script `database/testes_gos_app.sql` comprova o que é permitido e o que é negado. | `database/triggers.sql` |
+| Apagar ou alterar rastros | `log_auditoria` só é escrita por triggers; o `gos_app` não consegue inserir, alterar nem apagar. O log nunca guarda e-mail, telefone ou hash de senha. | `database/triggers.sql` |
+| Uso indevido por conta comum | Regras em triggers (que valem mesmo fora do aplicativo): só administrador corrige ordem fechada, o último administrador não pode ser excluído ou rebaixado, a data de abertura é imutável. | `database/triggers.sql` |
+| Vazamento de detalhes em mensagens de erro | Os erros do banco são traduzidos para mensagens genéricas. Detalhes técnicos só aparecem com `GOS_DEBUG` ligado. | `Erros.cs` |
+| Interceptação da conexão com o banco | Conexão com `SslMode=Required` quando o banco não é local, e `Preferred` no `localhost`. | `Database.cs` |
+| Vulnerabilidade em dependência | O MySqlConnector foi atualizado de 2.3.7 para 2.6.2 (GHSA-473q-m89c-ghf8) e o analisador SecurityCodeScan passou a rodar em todo build. | `GOS.csproj`, `docs/seguranca.md` |
+
+**Documentos**
+
+- [Relatório de análise de segurança](docs/seguranca.md): análise estática, segredos, dependências e revisão manual do código.
+- [Diagrama do banco (MER)](docs/MER%20PI-GOS.png)
+- [Triggers, decisões de projeto e limitações do banco](docs/triggers%2C%20decis%C3%B5es%20e%20limita%C3%A7%C3%B5es.pdf)
+
+**Limitações conhecidas**
+
+- **TLS no `localhost`:** com o banco na mesma máquina, a conexão usa `Preferred` (cifra se o servidor oferecer, mas sem verificar o certificado). Para um banco remoto, é preciso configurar uma CA e usar `VerifyCA`.
+- **Identificação do usuário no log:** o id do usuário logado é informado pelo aplicativo (`@gos_usuario_id`). Quem tiver acesso direto ao banco com a conta `gos_app` poderia informar outro id. O campo `usuario_db` do log continua mostrando a conta real do MySQL.
+- **Perda das chaves:** sem `GOS_AES_KEY` e `GOS_HMAC_KEY`, os dados cifrados não podem ser lidos e o login por e-mail deixa de funcionar. As chaves precisam de cópia segura fora do repositório.
+- **Administrador do MySQL:** quem tem a conta `root` pode alterar triggers e o log; a proteção vale para a conta do aplicativo.
+- **E-mail único por pessoa:** quem já é cliente não pode ser cadastrado como usuário com o mesmo e-mail.
 
 Regra do repositório: senhas, chaves e certificados **nunca** são commitados
 (ver `.gitignore`).
+
 
 ## 7. Equipe
 
